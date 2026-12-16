@@ -70,6 +70,32 @@ namespace LightWinUI3
     [ToolboxItem(false)]
     public class LightDropDown : ToolStripDropDown
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private readonly ToolStripControlHost host;
 
 
@@ -207,12 +233,45 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(ListBox))]
     public class LightListBox : ListBox
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private int hotIndex = -1;
         private int pressedIndex = -1;
         private int forcedHotIndex = -1;
         private bool checkBoxes = false;
         private readonly HashSet<int> checkedIndices = new HashSet<int>();
         private readonly ListColors colors = new ListColors();
+        private bool isExtentSet = false;
+        private bool isExtentPending = false;
+
+        private const int LB_ADDSTRING = 0x0180;
+        private const int LB_INSERTSTRING = 0x0181;
+        private const int LB_DELETESTRING = 0x0182;
+        private const int LB_RESETCONTENT = 0x0184;
 
 
         [Category("Appearance")]
@@ -224,7 +283,29 @@ namespace LightWinUI3
             set
             {
                 this.checkBoxes = value;
+                this.UpdateExtent();
                 this.Invalidate();
+            }
+        }
+
+
+        /*
+            * The width the horizontal scroll bar scrolls over. Owner drawn lists aren't measured by Windows, so with HorizontalScrollbar on
+            * it follows the widest item by itself until it's set.
+        */
+        [Category("Behavior")]
+        [Description("The width the horizontal scroll bar scrolls over; 0 follows the widest item.")]
+        [DefaultValue(0)]
+        public new int HorizontalExtent
+        {
+            get { return base.HorizontalExtent; }
+            set
+            {
+                this.isExtentSet = value > 0;
+                if (this.isExtentSet)
+                    base.HorizontalExtent = value;
+                else
+                    this.UpdateExtent();
             }
         }
 
@@ -352,6 +433,62 @@ namespace LightWinUI3
             base.OnHandleCreated(e);
             this.ItemHeight = (int)Math.Round(36 * this.ScaleFactor);
             Theme.ApplyNativeTheme(this);
+            this.UpdateExtent();
+        }
+
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            this.UpdateExtent();
+        }
+
+
+        protected override void OnDpiChangedAfterParent(EventArgs e)
+        {
+            base.OnDpiChangedAfterParent(e);
+            this.UpdateExtent();
+        }
+
+
+        /* Items change through list box messages: the widest item is measured again once they're all in. */
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+
+            if (m.Msg == LB_ADDSTRING || m.Msg == LB_INSERTSTRING || m.Msg == LB_DELETESTRING || m.Msg == LB_RESETCONTENT)
+                this.ScheduleExtent();
+        }
+
+
+        private void ScheduleExtent()
+        {
+            if (this.isExtentSet || this.HorizontalScrollbar == false || this.isExtentPending || this.IsHandleCreated == false)
+                return;
+
+            this.isExtentPending = true;
+            this.BeginInvoke(new Action(this.UpdateExtent));
+        }
+
+
+        /* The widest item as OnDrawItem lays it out: margins, the check box, the text. */
+        private void UpdateExtent()
+        {
+            this.isExtentPending = false;
+            if (this.isExtentSet || this.HorizontalScrollbar == false || this.IsDisposed || this.IsHandleCreated == false)
+                return;
+
+            float scale = this.ScaleFactor;
+            int widest = 0;
+            foreach (object item in this.Items)
+                widest = Math.Max(widest, TextRenderer.MeasureText(this.GetItemText(item), this.Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width);
+
+            int extent = 0;
+            if (widest > 0)
+                extent = widest + (int)Math.Ceiling((4f + 12f + 8f + 4f + (this.checkBoxes ? 28f : 0f)) * scale) + 2;
+
+            if (base.HorizontalExtent != extent)
+                base.HorizontalExtent = extent;
         }
 
 
@@ -1337,6 +1474,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(ComboBox))]
     public class LightSystemComboBox : ComboBox
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private readonly ListColors colors = new ListColors();
 
 

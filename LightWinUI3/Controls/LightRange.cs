@@ -395,7 +395,7 @@ namespace LightWinUI3
 
         private Font LabelFont
         {
-            get { return Typography.GetFont(TextStyle.Caption); }
+            get { return ResourceFonts.Resolve(this, Typography.GetFont(TextStyle.Caption)); }
         }
 
 
@@ -1344,6 +1344,10 @@ namespace LightWinUI3
         private readonly AnimatedValue expansion;
         private readonly Timer repeatTimer = new Timer();
 
+        /* Set when the bar stands in for the native scroll bar of another window: the color behind it, and no thumb while nothing scrolls. */
+        internal Color overlayBackground = Color.Empty;
+        internal bool hidesFullThumb = false;
+
 
         [Category("Behavior")]
         [DefaultValue(0)]
@@ -1503,6 +1507,69 @@ namespace LightWinUI3
             EventHandler handler = this.ValueChanged;
             if (handler != null)
                 handler(this, e);
+        }
+
+
+        internal bool IsDragging
+        {
+            get { return this.pressedPart == ScrollPart.Thumb; }
+        }
+
+
+        /* Takes the state of a native scroll bar without raising Scroll or ValueChanged. */
+        internal void SetState(int minimum, int maximum, int largeChange, int value)
+        {
+            largeChange = Math.Max(1, largeChange);
+            maximum = Math.Max(minimum, maximum);
+            if (this.minimum == minimum && this.maximum == maximum && this.largeChange == largeChange && this.value == value)
+                return;
+
+            this.minimum = minimum;
+            this.maximum = maximum;
+            this.largeChange = largeChange;
+            this.value = Math.Max(this.minimum, Math.Min(this.MaximumValue, value));
+            this.Invalidate();
+        }
+
+
+        private bool CanScroll
+        {
+            get { return this.maximum - this.minimum + 1 > this.largeChange; }
+        }
+
+
+        /* A covered window with a light background in a dark theme, or the other way round, gets the bar colors of its own brightness. */
+        private bool IsOnLight
+        {
+            get
+            {
+                Color behind = this.BehindColor;
+                return behind.R * 0.299f + behind.G * 0.587f + behind.B * 0.114f > 128f;
+            }
+        }
+
+
+        private bool IsOffTheme
+        {
+            get { return this.overlayBackground.IsEmpty == false && this.IsOnLight == Theme.IsDark; }
+        }
+
+
+        private Color OffThemeThumb
+        {
+            get
+            {
+                if (this.IsEnabled == false)
+                    return this.IsOnLight ? Color.FromArgb(0x5C, 0, 0, 0) : Color.FromArgb(0x5D, 0xFF, 0xFF, 0xFF);
+
+                return this.IsOnLight ? Color.FromArgb(0x72, 0, 0, 0) : Color.FromArgb(0x8B, 0xFF, 0xFF, 0xFF);
+            }
+        }
+
+
+        private Color BehindColor
+        {
+            get { return this.overlayBackground.IsEmpty ? this.SurfaceColor : this.overlayBackground; }
         }
 
 
@@ -1713,6 +1780,9 @@ namespace LightWinUI3
             Graphics graphics = e.Graphics;
             Rendering.Prepare(graphics);
 
+            if (this.hidesFullThumb && this.CanScroll == false)
+                return;
+
             Palette palette = this.Palette;
             float expanded = this.ForcedState == VisualState.Rest ? 0f : this.ForcedState != VisualState.Auto ? 1f : this.expansion.Value;
             ColorState colorState = ColorStates.ForSurface(this.IsEnabled);
@@ -1724,12 +1794,12 @@ namespace LightWinUI3
 
             if (expanded > 0.01f)
             {
-                Color trackBase = this.colors.Track.Resolve(colorState, palette.FlyoutBackground);
+                Color trackBase = this.colors.Track.Resolve(colorState, this.IsOffTheme ? (this.IsOnLight ? Color.FromArgb(249, 249, 249) : Color.FromArgb(44, 44, 44)) : palette.FlyoutBackground);
                 Color track = Color.FromArgb((int)(trackBase.A * expanded), trackBase);
                 Rendering.FillRoundedRectangle(graphics, track, new RectangleF(0f, 0f, this.Width, this.Height), this.Dip(6f));
 
-                Color arrowBase = this.colors.Arrow.Resolve(colorState, palette.ControlStrongFillDefault);
-                Color arrow = Color.FromArgb((int)(255 * expanded), Rendering.Compose(arrowBase, Rendering.Compose(trackBase, this.SurfaceColor)));
+                Color arrowBase = this.colors.Arrow.Resolve(colorState, this.IsOffTheme ? this.OffThemeThumb : palette.ControlStrongFillDefault);
+                Color arrow = Color.FromArgb((int)(255 * expanded), Rendering.Compose(arrowBase, Rendering.Compose(trackBase, this.BehindColor)));
                 float half = this.ArrowLength / 2f;
 
                 if (this.IsVertical)
@@ -1746,7 +1816,7 @@ namespace LightWinUI3
 
             /* The thin thumb rests near the outer edge, the expanded one sits in the middle. */
             float offset = (across - thickness) / 2f + (across / 2f - this.Dip(4f)) * (1f - expanded) * 0.5f;
-            Color thumbColor = this.colors.Thumb.Resolve(colorState, this.IsEnabled ? palette.ControlStrongFillDefault : palette.ControlStrongFillDisabled);
+            Color thumbColor = this.colors.Thumb.Resolve(colorState, this.IsOffTheme ? this.OffThemeThumb : this.IsEnabled ? palette.ControlStrongFillDefault : palette.ControlStrongFillDisabled);
             RectangleF thumb = this.IsVertical
                                             ? new RectangleF(offset, start, thickness, length)
                                             : new RectangleF(start, offset, length, thickness);

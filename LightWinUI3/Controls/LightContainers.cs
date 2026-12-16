@@ -27,6 +27,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(Panel))]
     public class LightPanel : Panel, ILightSurface
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private SurfaceLevel level = SurfaceLevel.Base;
         private readonly PanelColors colors = new PanelColors();
         private readonly DesignEnabledTracker designTracker;
@@ -177,6 +203,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(GroupBox))]
     public class LightCard : Panel, ILightSurface
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private ControlSizing sizing = ControlSizing.Legacy;
         private string header = "";
         private TextStyle headerStyle = TextStyle.Subtitle;
@@ -375,7 +427,7 @@ namespace LightWinUI3
                 if (this.header.Length == 0)
                     return 0;
 
-                return Rendering.MeasureText(this.header, Typography.GetFont(this.headerStyle)).Height + (int)Math.Round(12 * this.ScaleFactor);
+                return Rendering.MeasureText(this.header, ResourceFonts.Resolve(this, Typography.GetFont(this.headerStyle))).Height + (int)Math.Round(12 * this.ScaleFactor);
             }
         }
 
@@ -415,7 +467,7 @@ namespace LightWinUI3
                 return;
 
             Rectangle headerRect = new Rectangle(this.Padding.Left, this.Padding.Top, this.Width - this.Padding.Horizontal, this.HeaderHeight);
-            Rendering.DrawText(graphics, this.header, Typography.GetFont(this.headerStyle), headerRect, this.CardText, this.SurfaceColor, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Rendering.DrawText(graphics, this.header, ResourceFonts.Resolve(this, Typography.GetFont(this.headerStyle)), headerRect, this.CardText, this.SurfaceColor, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -586,7 +638,7 @@ namespace LightWinUI3
 
             Color background = Rendering.Compose(fill, this.SurfaceColor);
             Rectangle textRect = new Rectangle(this.Padding.Left, 0, this.Width - this.Padding.Horizontal - (int)(32 * scale), header.Height);
-            Rendering.DrawText(graphics, this.Header, Typography.GetFont(this.HeaderStyle), textRect, this.CardText, background, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Rendering.DrawText(graphics, this.Header, ResourceFonts.Resolve(this, Typography.GetFont(this.HeaderStyle)), textRect, this.CardText, background, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
 
             PointF center = new PointF(this.Width - 24f * scale, header.Height / 2f);
             Rendering.DrawChevron(graphics, center, 10f * scale, this.isExpanded ? ChevronDirection.Up : ChevronDirection.Down, Rendering.Compose(colors.Glyph.Resolve(surfaceState, palette.TextSecondary), background), 1.2f * scale);
@@ -616,6 +668,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(Label))]
     public class LightLabel : Label
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private TextStyle textStyle = TextStyle.Inherit;
         private TextLevel textLevel = TextLevel.Primary;
         private readonly LabelColors colors = new LabelColors();
@@ -726,7 +804,7 @@ namespace LightWinUI3
 
         private Font EffectiveFont
         {
-            get { return this.textStyle == TextStyle.Inherit ? this.Font : Typography.GetFont(this.textStyle); }
+            get { return this.textStyle == TextStyle.Inherit ? this.Font : ResourceFonts.Resolve(this, Typography.GetFont(this.textStyle)); }
         }
 
 
@@ -1045,7 +1123,7 @@ namespace LightWinUI3
 
             int x = this.DipInt(48);
             int right = this.isClosable ? this.CloseBounds.Left - this.DipInt(8) : this.Width - this.DipInt(16);
-            Font titleFont = Typography.GetFont(TextStyle.BodyStrong);
+            Font titleFont = ResourceFonts.Resolve(this, Typography.GetFont(TextStyle.BodyStrong));
             TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
 
             if (this.title.Length > 0)

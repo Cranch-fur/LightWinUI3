@@ -16,6 +16,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(ListView))]
     public class LightListView : ListView
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private ListViewItem hotItem = null;
         private readonly ListViewColors colors = new ListViewColors();
 
@@ -227,6 +253,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(TreeView))]
     public class LightTreeView : TreeView
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private readonly TreeViewColors colors = new TreeViewColors();
 
 
@@ -364,6 +416,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(DataGridView))]
     public class LightDataGridView : DataGridView
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private readonly DataGridViewColors colors = new DataGridViewColors();
 
 
@@ -481,6 +559,32 @@ namespace LightWinUI3
     [ToolboxBitmap(typeof(TabControl))]
     public class LightTabControl : TabControl
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private int hotIndex = -1;
         private readonly TabControlColors colors = new TabControlColors();
 
@@ -643,7 +747,7 @@ namespace LightWinUI3
                 Rendering.FillRoundedRectangle(graphics, fill, item, Rendering.ControlCornerRadius * scale);
 
                 Color text = this.colors.TabText.Resolve(tabState, this.Enabled == false ? palette.TextDisabled : isSelected || isHot ? palette.TextPrimary : palette.TextSecondary);
-                Font font = isSelected ? Typography.GetFont(TextStyle.BodyStrong) : this.Font;
+                Font font = isSelected ? ResourceFonts.Resolve(this, Typography.GetFont(TextStyle.BodyStrong)) : this.Font;
                 Rendering.DrawText(graphics, this.TabPages[i].Text, font, tab, text, Rendering.Compose(fill, surface), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
                 if (isSelected)

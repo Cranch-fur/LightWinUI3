@@ -417,7 +417,7 @@ namespace LightWinUI3
 
             string month = this.displayMonth.ToString("Y", culture);
             Rectangle monthRect = Rectangle.Round(new RectangleF(this.LayoutDip(16f), this.LayoutDip(8f), this.Width - this.LayoutDip(100f), this.LayoutDip(32f)));
-            Font monthFont = this.LayoutScale < 0.75f ? this.BoldFont : Typography.GetFont(TextStyle.BodyStrong);
+            Font monthFont = this.LayoutScale < 0.75f ? this.BoldFont : ResourceFonts.Resolve(this, Typography.GetFont(TextStyle.BodyStrong));
             Rendering.DrawText(graphics, month, monthFont, monthRect, headerText, surface, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoClipping);
 
             this.PaintNavigation(graphics, CalendarPart.Previous, ChevronDirection.Up, surface);

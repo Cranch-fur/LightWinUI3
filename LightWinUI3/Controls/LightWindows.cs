@@ -17,7 +17,34 @@ namespace LightWinUI3
     */
     public class LightForm : Form, ILightSurface
     {
+        [Category("Appearance")]
+        [Description("A font family from the project's .ttf, .otf or .ttc files: Build Action \"Embedded resource\", the Resources page of the project properties, or a Fonts folder next to the program. Used instead of Font's family, Font's size and style still count. Empty uses Font as it is.")]
+        [DefaultValue("")]
+        [TypeConverter(typeof(ResourceFontConverter))]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string ResourceFont
+        {
+            get { return ResourceFonts.GetFamily(this); }
+            set { ResourceFonts.SetFamily(this, value); }
+        }
+
+
+        /* Declared here so the designer asks this class whether to write Font (it looks for ShouldSerializeFont beside the property). */
+        public override Font Font
+        {
+            get { return base.Font; }
+            set { base.Font = value; }
+        }
+
+
+        /* The font ResourceFont put in isn't written into the designer's code, ResourceFont puts it back. */
+        internal bool ShouldSerializeFont()
+        {
+            return ResourceFonts.ShouldSerializeFont(this);
+        }
+
         private readonly FormColors colors = new FormColors();
+        private Font appliedBody;
 
 
         [Category("Appearance")]
@@ -31,9 +58,11 @@ namespace LightWinUI3
 
         public LightForm()
         {
-            this.Font = Typography.Body;
+            this.appliedBody = Typography.Body;
+            this.Font = this.appliedBody;
             this.ApplyColors();
             Theme.Changed += Theme_Changed;
+            Typography.Changed += Typography_Changed;
             this.colors.Changed += Colors_Changed;
         }
 
@@ -48,9 +77,28 @@ namespace LightWinUI3
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 Theme.Changed -= Theme_Changed;
+                Typography.Changed -= Typography_Changed;
+            }
 
             base.Dispose(disposing);
+        }
+
+
+        /* A window still on the body font moves to the new one, a font chosen for it stays. */
+        private void Typography_Changed(object sender, EventArgs e)
+        {
+            if (this.IsDisposed)
+                return;
+
+            if (this.Font.Equals(this.appliedBody))
+            {
+                this.appliedBody = Typography.Body;
+                this.Font = this.appliedBody;
+            }
+
+            this.Invalidate(true);
         }
 
 
@@ -129,6 +177,15 @@ namespace LightWinUI3
         public static string AbortText { get; set; } = "Abort";
         public static string RetryText { get; set; } = "Retry";
         public static string IgnoreText { get; set; } = "Ignore";
+
+        /*
+            * A font family from the program's font files (see LightFonts) for the message and the buttons, and for the title when
+            * TitleResourceFont is empty. Empty keeps the program's font.
+        */
+        public static string ResourceFont { get; set; } = string.Empty;
+
+        /* A font family from the program's font files for the title alone. Empty uses ResourceFont. */
+        public static string TitleResourceFont { get; set; } = string.Empty;
 
 
         public static DialogResult Show(string text)
@@ -231,6 +288,10 @@ namespace LightWinUI3
 
             this.contentArea.Controls.Add(this.messageLabel);
             this.contentArea.Controls.Add(this.titleLabel);
+
+            /* The window's font reaches the message and the buttons; the title draws in its own text style, so it's given the family too. */
+            this.ResourceFont = LightMessageBox.ResourceFont;
+            this.titleLabel.ResourceFont = string.IsNullOrEmpty(LightMessageBox.TitleResourceFont) ? LightMessageBox.ResourceFont : LightMessageBox.TitleResourceFont;
 
             this.buttonStrip.Dock = DockStyle.Bottom;
             this.buttonStrip.Height = 80;

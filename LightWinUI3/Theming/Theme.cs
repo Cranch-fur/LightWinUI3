@@ -255,7 +255,13 @@ namespace LightWinUI3
         */
         public static void ApplyNativeTheme(Control control)
         {
-            if (control == null || control.IsHandleCreated == false)
+            if (control == null)
+                return;
+
+            /* The WinUI bars go over the native ones, which still get the theme for the moment before they are covered. */
+            NativeScrollBars.Attach(control);
+
+            if (control.IsHandleCreated == false)
                 return;
 
             ApplyNativeTheme(control.Handle, IsDark ? "DarkMode_Explorer" : "Explorer");

@@ -44,7 +44,7 @@ namespace LightWinUI3.Native
 
 
 
-    internal static class USER32
+    internal static partial class USER32
     {
         public static class Struct
         {
@@ -140,7 +140,7 @@ namespace LightWinUI3.Native
 
 
 
-    internal static class GDI32
+    internal static partial class GDI32
     {
         /* https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-createcompatibledc */
         [DllImport("gdi32.dll")]
