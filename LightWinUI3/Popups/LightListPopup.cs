@@ -15,15 +15,47 @@ namespace LightWinUI3
     [ToolboxItem(false)]
     public class LightListPopup : LightPopupWindow
     {
+        private enum BarPart
+        {
+            None,
+            Decrease,
+            Increase,
+            TrackBefore,
+            TrackAfter,
+            Thumb,
+        }
+
+
         private IList<object> items = new List<object>();
         private int selectedIndex = -1;
         private int hotIndex = -1;
         private int pressedIndex = -1;
         private int firstVisible = 0;
+        private readonly AnimatedValue barExpansion;
+        private readonly Timer repeatTimer = new Timer();
+        private BarPart pressedBarPart = BarPart.None;
+        private float dragOffset = 0f;
+        private bool isRedrawPending = false;
 
 
         /* Raised when an item is clicked or confirmed with Enter. */
         public event EventHandler<int> ItemChosen;
+
+
+        public LightListPopup()
+        {
+            this.barExpansion = new AnimatedValue(this, 0f);
+            this.repeatTimer.Tick += RepeatTimer_Tick;
+        }
+
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                this.repeatTimer.Dispose();
+
+            base.Dispose(disposing);
+        }
 
 
         public int ListWidth { get; set; } = 200;
@@ -125,6 +157,35 @@ namespace LightWinUI3
         }
 
 
+        private bool IsScrollable
+        {
+            get { return this.items.Count > this.VisibleCount; }
+        }
+
+
+        private int MaximumFirstVisible
+        {
+            get { return Math.Max(0, this.items.Count - this.VisibleCount); }
+        }
+
+
+        /* The scroll bar along the right edge, as wide as LightScrollBar and inside the rounded corners. */
+        private RectangleF BarBounds
+        {
+            get
+            {
+                float width = this.Dip(16f);
+                return new RectangleF(this.ContentSize.Width - width - this.Dip(2f), this.Padding4, width, this.ContentSize.Height - this.Padding4 * 2f);
+            }
+        }
+
+
+        private float BarArrowLength
+        {
+            get { return this.Dip(16f); }
+        }
+
+
         protected override Size MeasureContent()
         {
             return new Size(this.ListWidth, this.VisibleCount * this.ItemHeight + this.Padding4 * 2);
@@ -140,6 +201,106 @@ namespace LightWinUI3
                 this.firstVisible = index;
             else if (index >= this.firstVisible + this.VisibleCount)
                 this.firstVisible = index - this.VisibleCount + 1;
+        }
+
+
+        /* The thumb's top, from the top of the bar, and its length. The list scrolls like a scroll bar with one value per item and a page of VisibleCount. */
+        private void GetThumb(out float start, out float length)
+        {
+            LightScrollBar.MeasureThumb(this.BarBounds.Height, this.BarArrowLength, this.Dip(24f), 0, this.items.Count - 1, this.VisibleCount, this.firstVisible, out start, out length);
+        }
+
+
+        private BarPart HitTestBar(Point point)
+        {
+            RectangleF bar = this.BarBounds;
+            if (this.IsScrollable == false || bar.Contains(point) == false)
+                return BarPart.None;
+
+            float position = point.Y - bar.Top;
+            float start;
+            float length;
+            this.GetThumb(out start, out length);
+
+            if (position < this.BarArrowLength)
+                return BarPart.Decrease;
+
+            if (position > bar.Height - this.BarArrowLength)
+                return BarPart.Increase;
+
+            if (position < start)
+                return BarPart.TrackBefore;
+
+            if (position > start + length)
+                return BarPart.TrackAfter;
+
+            return BarPart.Thumb;
+        }
+
+
+        private void ScrollTo(int first)
+        {
+            first = Math.Max(0, Math.Min(this.MaximumFirstVisible, first));
+            if (first == this.firstVisible)
+                return;
+
+            this.firstVisible = first;
+            this.Redraw();
+        }
+
+
+        private void ApplyBarPart(BarPart part)
+        {
+            switch (part)
+            {
+                case BarPart.Decrease:
+                    this.ScrollTo(this.firstVisible - 1);
+                    break;
+                case BarPart.Increase:
+                    this.ScrollTo(this.firstVisible + 1);
+                    break;
+                case BarPart.TrackBefore:
+                    this.ScrollTo(this.firstVisible - this.VisibleCount);
+                    break;
+                case BarPart.TrackAfter:
+                    this.ScrollTo(this.firstVisible + this.VisibleCount);
+                    break;
+            }
+        }
+
+
+        /* Like LightScrollBar, the bar widens while the pointer is over it or its thumb is held. */
+        private void UpdateBarExpansion(bool isOverBar)
+        {
+            this.barExpansion.Set(isOverBar || this.pressedBarPart != BarPart.None ? 1f : 0f, true);
+        }
+
+
+        private void RepeatTimer_Tick(object sender, EventArgs e)
+        {
+            this.repeatTimer.Interval = 50;
+
+            Point client = this.PointToClient(Cursor.Position);
+            Point point = new Point(client.X - this.ShadowMargin, client.Y - this.ShadowMargin);
+            if (this.HitTestBar(point) == this.pressedBarPart)
+                this.ApplyBarPart(this.pressedBarPart);
+        }
+
+
+        /* A layered window ignores WM_PAINT, so the frames of the bar's animation are drawn with Redraw, once per batch of invalidations. */
+        protected override void OnInvalidated(InvalidateEventArgs e)
+        {
+            base.OnInvalidated(e);
+
+            if (this.isRedrawPending || this.IsHandleCreated == false)
+                return;
+
+            this.isRedrawPending = true;
+            this.BeginInvoke((MethodInvoker)delegate
+            {
+                this.isRedrawPending = false;
+                this.Redraw();
+            });
         }
 
 
@@ -177,6 +338,26 @@ namespace LightWinUI3
 
         protected override void OnContentMouseMove(Point point)
         {
+            /* While the thumb is held it follows the pointer, also outside the popup: Windows keeps the mouse captured until the button is released. */
+            if (this.pressedBarPart == BarPart.Thumb)
+            {
+                float start;
+                float length;
+                this.GetThumb(out start, out length);
+
+                RectangleF bar = this.BarBounds;
+                float track = Math.Max(1f, bar.Height - this.BarArrowLength * 2f - length);
+                float fraction = (point.Y - bar.Top - this.dragOffset - this.BarArrowLength) / track;
+                this.ScrollTo((int)Math.Round(Math.Max(0f, Math.Min(1f, fraction)) * this.MaximumFirstVisible));
+                return;
+            }
+
+            bool isOverBar = this.HitTestBar(point) != BarPart.None;
+            this.UpdateBarExpansion(isOverBar);
+
+            if (isOverBar || this.pressedBarPart != BarPart.None)
+                return;
+
             int index = this.IndexAt(point);
             if (index != this.hotIndex && index >= 0)
             {
@@ -188,6 +369,28 @@ namespace LightWinUI3
 
         protected override void OnContentMouseDown(Point point, MouseButtons button)
         {
+            BarPart part = button == MouseButtons.Left ? this.HitTestBar(point) : BarPart.None;
+            if (part != BarPart.None)
+            {
+                this.pressedBarPart = part;
+                this.pressedIndex = -1;
+                this.Capture = true;
+
+                if (part == BarPart.Thumb)
+                {
+                    float start;
+                    float length;
+                    this.GetThumb(out start, out length);
+                    this.dragOffset = point.Y - this.BarBounds.Top - start;
+                    return;
+                }
+
+                this.ApplyBarPart(part);
+                this.repeatTimer.Interval = 400;
+                this.repeatTimer.Start();
+                return;
+            }
+
             this.pressedIndex = button == MouseButtons.Left ? this.IndexAt(point) : -1;
             this.Redraw();
         }
@@ -195,6 +398,16 @@ namespace LightWinUI3
 
         protected override void OnContentMouseUp(Point point, MouseButtons button)
         {
+            /* A press that started on the bar never chooses an item, wherever it's released. */
+            if (this.pressedBarPart != BarPart.None)
+            {
+                this.pressedBarPart = BarPart.None;
+                this.repeatTimer.Stop();
+                this.Capture = false;
+                this.UpdateBarExpansion(this.HitTestBar(point) != BarPart.None);
+                return;
+            }
+
             int index = this.IndexAt(point);
             bool isClick = index >= 0 && index == this.pressedIndex;
             this.pressedIndex = -1;
@@ -206,11 +419,27 @@ namespace LightWinUI3
         }
 
 
+        protected override void OnContentMouseLeave()
+        {
+            if (this.pressedBarPart == BarPart.None)
+                this.UpdateBarExpansion(false);
+        }
+
+
         protected override void OnContentMouseWheel(int delta)
         {
-            int maximum = Math.Max(0, this.items.Count - this.VisibleCount);
-            this.firstVisible = Math.Max(0, Math.Min(maximum, this.firstVisible - Math.Sign(delta) * 3));
-            this.Redraw();
+            this.ScrollTo(this.firstVisible - Math.Sign(delta) * 3);
+        }
+
+
+        /* A list closed while its bar is held or wide opens again with the thin bar. */
+        protected override void OnPopupClosed(EventArgs e)
+        {
+            this.pressedBarPart = BarPart.None;
+            this.repeatTimer.Stop();
+            this.barExpansion.Set(0f, false);
+
+            base.OnPopupClosed(e);
         }
 
 
@@ -275,6 +504,8 @@ namespace LightWinUI3
             Color surface = this.BackgroundColor;
             int padding = this.Padding4;
             int itemHeight = this.ItemHeight;
+            bool isScrollable = this.IsScrollable;
+            RectangleF bar = this.BarBounds;
 
             for (int row = 0; row < this.VisibleCount; row++)
             {
@@ -296,18 +527,22 @@ namespace LightWinUI3
                 if (isSelected)
                     Glyphs.DrawSelectionIndicator(graphics, item, true, scale, this.Colors != null ? this.Colors.Indicator : null);
 
-                Rectangle textRect = new Rectangle((int)(item.X + 12f * scale), itemBounds.Y, (int)(item.Width - 20f * scale), itemBounds.Height);
+                /* Text ends before the scroll bar, so the widened bar never covers a letter. */
+                float textRight = isScrollable ? Math.Min(item.Right - 8f * scale, bar.Left - 2f * scale) : item.Right - 8f * scale;
+                Rectangle textRect = new Rectangle((int)(item.X + 12f * scale), itemBounds.Y, (int)(textRight - item.X - 12f * scale), itemBounds.Height);
                 Color text = Glyphs.GetItemText(palette.TextPrimary, isSelected, isHot, isPressed, true, itemText);
                 Rendering.DrawText(graphics, this.ItemText != null ? this.ItemText(this.items[index]) : Convert.ToString(this.items[index]), this.EffectiveFont, textRect, text, Rendering.Compose(fill, surface), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             }
 
-            /* A thin scroll indicator when not every item fits. */
-            if (this.items.Count > this.VisibleCount)
+            /* The WinUI scroll bar when not every item fits: a thin thumb at rest, track and arrows under the pointer. Its track is the list's own surface. */
+            if (isScrollable)
             {
-                float track = bounds.Height - padding * 2f;
-                float length = Math.Max(this.Dip(24f), track * this.VisibleCount / this.items.Count);
-                float top = padding + (track - length) * this.firstVisible / Math.Max(1, this.items.Count - this.VisibleCount);
-                Rendering.FillRoundedRectangle(graphics, palette.ControlStrongFillDefault, new RectangleF(bounds.Width - this.Dip(5f), top, this.Dip(2f), length), this.Dip(1f));
+                float start;
+                float length;
+                this.GetThumb(out start, out length);
+
+                Color arrow = Rendering.Compose(palette.ControlStrongFillDefault, surface);
+                LightScrollBar.PaintBar(graphics, bar, true, this.barExpansion.Value, start, length, this.BarArrowLength, surface, arrow, palette.ControlStrongFillDefault, scale);
             }
         }
     }

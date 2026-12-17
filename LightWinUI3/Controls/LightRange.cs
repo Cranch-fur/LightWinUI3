@@ -1600,12 +1600,20 @@ namespace LightWinUI3
 
         private void GetThumb(out float start, out float length)
         {
-            float track = Math.Max(1f, this.Length - this.ArrowLength * 2f);
-            int range = Math.Max(1, this.maximum - this.minimum + 1);
+            MeasureThumb(this.Length, this.ArrowLength, this.Dip(24f), this.minimum, this.maximum, this.largeChange, this.value, out start, out length);
+        }
 
-            length = Math.Max(this.Dip(24f), Math.Min(track, track * this.largeChange / range));
-            float fraction = this.MaximumValue == this.minimum ? 0f : (float)(this.value - this.minimum) / (this.MaximumValue - this.minimum);
-            start = this.ArrowLength + (track - length) * fraction;
+
+        /* Where the thumb starts along a bar of the given length, arrows included, and how long it is. Shared with the list of LightComboBox. */
+        internal static void MeasureThumb(float barLength, float arrowLength, float minimumLength, int minimum, int maximum, int largeChange, int value, out float start, out float length)
+        {
+            float track = Math.Max(1f, barLength - arrowLength * 2f);
+            int range = Math.Max(1, maximum - minimum + 1);
+            int maximumValue = Math.Max(minimum, maximum - largeChange + 1);
+
+            length = Math.Max(minimumLength, Math.Min(track, track * largeChange / range));
+            float fraction = maximumValue == minimum ? 0f : (float)(value - minimum) / (maximumValue - minimum);
+            start = arrowLength + (track - length) * fraction;
         }
 
 
@@ -1786,48 +1794,60 @@ namespace LightWinUI3
             Palette palette = this.Palette;
             float expanded = this.ForcedState == VisualState.Rest ? 0f : this.ForcedState != VisualState.Auto ? 1f : this.expansion.Value;
             ColorState colorState = ColorStates.ForSurface(this.IsEnabled);
-            float across = this.IsVertical ? this.Width : this.Height;
-            float thickness = this.Dip(2f + 4f * expanded);
             float start;
             float length;
             this.GetThumb(out start, out length);
 
+            Color trackBase = this.colors.Track.Resolve(colorState, this.IsOffTheme ? (this.IsOnLight ? Color.FromArgb(249, 249, 249) : Color.FromArgb(44, 44, 44)) : palette.FlyoutBackground);
+            Color arrowBase = this.colors.Arrow.Resolve(colorState, this.IsOffTheme ? this.OffThemeThumb : palette.ControlStrongFillDefault);
+            Color arrow = Rendering.Compose(arrowBase, Rendering.Compose(trackBase, this.BehindColor));
+            Color thumbColor = this.colors.Thumb.Resolve(colorState, this.IsOffTheme ? this.OffThemeThumb : this.IsEnabled ? palette.ControlStrongFillDefault : palette.ControlStrongFillDisabled);
+
+            PaintBar(graphics, new RectangleF(0f, 0f, this.Width, this.Height), this.IsVertical, expanded, start, length, this.ArrowLength, trackBase, arrow, thumbColor, this.ScaleFactor);
+        }
+
+
+        /*
+            * Paints a WinUI scroll bar into bounds, shared with the list of LightComboBox. Expanded runs from 0, a thin thumb at rest,
+            * to 1, the track, the arrows and a wider thumb. The arrow color is opaque, it fades in with the track.
+        */
+        internal static void PaintBar(Graphics graphics, RectangleF bounds, bool isVertical, float expanded, float thumbStart, float thumbLength, float arrowLength, Color track, Color arrow, Color thumb, float scale)
+        {
+            float across = isVertical ? bounds.Width : bounds.Height;
+            float thickness = (2f + 4f * expanded) * scale;
+
             if (expanded > 0.01f)
             {
-                Color trackBase = this.colors.Track.Resolve(colorState, this.IsOffTheme ? (this.IsOnLight ? Color.FromArgb(249, 249, 249) : Color.FromArgb(44, 44, 44)) : palette.FlyoutBackground);
-                Color track = Color.FromArgb((int)(trackBase.A * expanded), trackBase);
-                Rendering.FillRoundedRectangle(graphics, track, new RectangleF(0f, 0f, this.Width, this.Height), this.Dip(6f));
+                Rendering.FillRoundedRectangle(graphics, Color.FromArgb((int)(track.A * expanded), track), bounds, 6f * scale);
 
-                Color arrowBase = this.colors.Arrow.Resolve(colorState, this.IsOffTheme ? this.OffThemeThumb : palette.ControlStrongFillDefault);
-                Color arrow = Color.FromArgb((int)(255 * expanded), Rendering.Compose(arrowBase, Rendering.Compose(trackBase, this.BehindColor)));
-                float half = this.ArrowLength / 2f;
+                Color arrowColor = Color.FromArgb((int)(255 * expanded), arrow);
+                float half = arrowLength / 2f;
 
-                if (this.IsVertical)
+                if (isVertical)
                 {
-                    this.FillArrow(graphics, new PointF(across / 2f, half), ChevronDirection.Up, arrow);
-                    this.FillArrow(graphics, new PointF(across / 2f, this.Height - half), ChevronDirection.Down, arrow);
+                    FillArrow(graphics, new PointF(bounds.X + across / 2f, bounds.Y + half), ChevronDirection.Up, arrowColor, scale);
+                    FillArrow(graphics, new PointF(bounds.X + across / 2f, bounds.Bottom - half), ChevronDirection.Down, arrowColor, scale);
                 }
                 else
                 {
-                    this.FillArrow(graphics, new PointF(half, across / 2f), ChevronDirection.Left, arrow);
-                    this.FillArrow(graphics, new PointF(this.Width - half, across / 2f), ChevronDirection.Right, arrow);
+                    FillArrow(graphics, new PointF(bounds.X + half, bounds.Y + across / 2f), ChevronDirection.Left, arrowColor, scale);
+                    FillArrow(graphics, new PointF(bounds.Right - half, bounds.Y + across / 2f), ChevronDirection.Right, arrowColor, scale);
                 }
             }
 
             /* The thin thumb rests near the outer edge, the expanded one sits in the middle. */
-            float offset = (across - thickness) / 2f + (across / 2f - this.Dip(4f)) * (1f - expanded) * 0.5f;
-            Color thumbColor = this.colors.Thumb.Resolve(colorState, this.IsOffTheme ? this.OffThemeThumb : this.IsEnabled ? palette.ControlStrongFillDefault : palette.ControlStrongFillDisabled);
-            RectangleF thumb = this.IsVertical
-                                            ? new RectangleF(offset, start, thickness, length)
-                                            : new RectangleF(start, offset, length, thickness);
+            float offset = (across - thickness) / 2f + (across / 2f - 4f * scale) * (1f - expanded) * 0.5f;
+            RectangleF thumbBounds = isVertical
+                                            ? new RectangleF(bounds.X + offset, bounds.Y + thumbStart, thickness, thumbLength)
+                                            : new RectangleF(bounds.X + thumbStart, bounds.Y + offset, thumbLength, thickness);
 
-            Rendering.FillRoundedRectangle(graphics, thumbColor, thumb, thickness / 2f);
+            Rendering.FillRoundedRectangle(graphics, thumb, thumbBounds, thickness / 2f);
         }
 
 
-        private void FillArrow(Graphics graphics, PointF center, ChevronDirection direction, Color color)
+        private static void FillArrow(Graphics graphics, PointF center, ChevronDirection direction, Color color, float scale)
         {
-            float size = this.Dip(4f);
+            float size = 4f * scale;
             PointF[] points;
 
             switch (direction)
