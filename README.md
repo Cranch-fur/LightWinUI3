@@ -134,7 +134,3 @@ The pictures use Comfortaa and JetBrains Mono, which the Gallery embeds from its
 <img src="docs/custom-fonts-light.png" alt="Controls with fonts from font files">
 
 [Light](docs/custom-fonts-light.png) · [Dark](docs/custom-fonts-dark.png) · [Black](docs/custom-fonts-black.png)
-
-## Pictures for this README
-
-The Gallery renders them: `LightWinUI3.Gallery.exe --export-docs docs` writes one picture per group and theme into the docs folder.
