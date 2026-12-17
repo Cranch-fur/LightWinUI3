@@ -49,11 +49,18 @@ namespace LightWinUI3.Gallery
 
         /* Popups are separate windows that DrawToBitmap can't capture, they render themselves instead. */
         public PreviewRow(string group, string name, Size cellSize, string stateName, Func<Control, Bitmap> renderImage)
+            : this(group, name, cellSize, stateName, renderImage, () => new LightPanel())
+        {
+        }
+
+
+        /* The same, with a working control for the gallery window, e.g. a button that opens the popup. */
+        public PreviewRow(string group, string name, Size cellSize, string stateName, Func<Control, Bitmap> renderImage, Func<Control> create)
         {
             this.group = group;
             this.name = name;
             this.cellSize = cellSize;
-            this.create = () => new LightPanel();
+            this.create = create;
             this.states = new PreviewState[] { new PreviewState(stateName, control => { }) };
             this.renderImage = renderImage;
         }
@@ -129,6 +136,51 @@ namespace LightWinUI3.Gallery
         }
 
 
+        private static readonly double[] sampleValues = new double[] { 12, 14, 13, 17, 21, 19, 24, 28, 26, 22, 25, 31, 35, 33, 29, 34, 38, 41, 37, 40, 44, 42, 47, 45 };
+
+
+        private static LightTabView CreateTabView(int tabCount, Size size)
+        {
+            string[] names = new string[] { "Home", "Documents", "Settings", "Downloads", "Pictures", "Music", "Videos", "Projects", "Archive" };
+            LightTabView tabView = new LightTabView { Size = size };
+
+            for (int i = 0; i < tabCount; i++)
+            {
+                LightTabViewItem item = tabView.TabItems.Add(names[i % names.Length]);
+                item.IsClosable = i != 0;
+                item.Controls.Add(new LightLabel { Text = names[i % names.Length] + " page content", Location = new Point(16, 16), AutoSize = true });
+            }
+
+            return tabView;
+        }
+
+
+        /* A panel with a question and a button, shown in a flyout opened from a button. */
+        private static LightFlyout CreateFlyout(out Control content)
+        {
+            Panel panel = new Panel { Size = new Size(240, 88) };
+            panel.Controls.Add(new LightLabel { Text = "All items will be removed. Do you want to continue?", Location = new Point(0, 0), MaximumSize = new Size(240, 0), AutoSize = true });
+            panel.Controls.Add(new LightButton { Text = "Yes, empty my cart", Style = ButtonStyle.Accent, Location = new Point(0, 56), Size = new Size(160, 32) });
+
+            LightFlyout flyout = new LightFlyout();
+            flyout.Content = panel;
+            content = panel;
+            return flyout;
+        }
+
+
+        private static Control CreateFlyoutButton()
+        {
+            Control content;
+            LightFlyout flyout = CreateFlyout(out content);
+            LightButton button = new LightButton { Text = "Empty cart", Size = new Size(140, 32) };
+            button.Controls.Add(content);
+            flyout.SetShowsFlyout(button, true);
+            button.Disposed += (sender, e) => flyout.Dispose();
+            return button;
+        }
+
+
         private static void ColorToggle(LightToggleBase toggle)
         {
             toggle.Colors.Fill.CheckedDefault = Color.FromArgb(0xC4, 0x2B, 0x1C);
@@ -199,6 +251,23 @@ namespace LightWinUI3.Gallery
             rows.Add(new PreviewRow("Text input", "Rich text box", new Size(270, 120), () => new LightRichTextBox { Text = "Rich text", Size = new Size(240, 96) },
                 rest,
                 State("Focused", control => ((LightControl)control).ForceFocusVisual = true),
+                disabled));
+
+
+            rows.Add(new PreviewRow("Text input", "Number box, draggable, no spin buttons", wide, () => new LightNumberBox { Value = 42, IsDraggable = true, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden, Size = new Size(240, 32) },
+                rest,
+                pointerOver,
+                State("Focused", control => ((LightControl)control).ForceFocusVisual = true),
+                disabled));
+
+            rows.Add(new PreviewRow("Text input", "Vector box", new Size(390, 56), () => new LightVectorBox { Sizing = ControlSizing.Modern, X = 1.25m, Y = -0.5m, Z = 3m, Size = new Size(360, 32) },
+                rest,
+                State("Second box focused", control => ((LightVectorBox)control).GetBox(1).ForceFocusVisual = true),
+                disabled));
+
+            rows.Add(new PreviewRow("Text input", "Vector box, color", new Size(390, 56), () => new LightVectorBox { Sizing = ControlSizing.Modern, Components = 4, ComponentNames = new string[] { "R", "G", "B", "A" }, Minimum = 0, Maximum = 255, DecimalPlaces = 0, DragSpeed = 1, X = 255, Y = 128, Z = 64, W = 255, Size = new Size(360, 32) },
+                rest,
+                State("No axis colors", control => ((LightVectorBox)control).ShowAxisColors = false),
                 disabled));
 
 
@@ -297,6 +366,38 @@ namespace LightWinUI3.Gallery
                 State("Horizontal, pointer over", control => { LightScrollBar scrollBar = (LightScrollBar)control; scrollBar.Orientation = Orientation.Horizontal; scrollBar.Size = new Size(160, 16); Force(control, VisualState.PointerOver); })));
 
 
+            rows.Add(new PreviewRow("Ranges", "Range slider", new Size(230, 56), () => new LightRangeSlider { RangeStart = 25, RangeEnd = 70, Size = new Size(200, 32) }, interactiveStates));
+            rows.Add(new PreviewRow("Ranges", "Range slider with header", new Size(230, 76), () => new LightRangeSlider { Header = "Price", Maximum = 500, StepFrequency = 10, RangeStart = 120, RangeEnd = 380, Size = new Size(200, 56) }, rest, disabled));
+
+
+            /* Color picker. */
+            rows.Add(new PreviewRow("Color picker", "Color picker button", new Size(110, 56), () => new LightColorPickerButton { Color = Color.FromArgb(0x00, 0x78, 0xD4), Size = new Size(72, 32) }, interactiveStates));
+            rows.Add(new PreviewRow("Color picker", "Color picker button with hex code", new Size(180, 56), () => new LightColorPickerButton { Color = Color.FromArgb(0xE7, 0x48, 0x56), ShowColorText = true, Size = new Size(150, 32) }, rest, pointerOver, disabled));
+
+            rows.Add(new PreviewRow("Color picker", "Color picker", new Size(340, 590), () => new LightColorPicker { Width = 312, Color = Color.FromArgb(0xE7, 0x48, 0x56) },
+                State("Default", control => Force(control, VisualState.Rest)),
+                State("Opacity and previous color", control => { LightColorPicker picker = (LightColorPicker)control; picker.IsAlphaEnabled = true; picker.Color = Color.FromArgb(0xB0, 0x2D, 0x9C, 0xDB); picker.PreviousColor = Color.FromArgb(0xFF, 0x60, 0xCD, 0xFF); Force(control, VisualState.Rest); }),
+                State("HSV channels", control => { ((LightColorPicker)control).ChannelMode = ColorChannelMode.Hsv; Force(control, VisualState.Rest); }),
+                State("Disabled", control => { Force(control, VisualState.Rest); control.Enabled = false; })));
+
+            rows.Add(new PreviewRow("Color picker", "Color picker button, open", new Size(380, 520), "Open", owner =>
+            {
+                using (LightColorPickerButton button = new LightColorPickerButton { Color = Color.FromArgb(0x6C, 0xCB, 0x5F) })
+                {
+                    button.ColorPicker.IsColorChannelTextInputVisible = false;
+                    owner.Controls.Add(button);
+                    try
+                    {
+                        return button.RenderDropDownPreview(owner);
+                    }
+                    finally
+                    {
+                        owner.Controls.Remove(button);
+                    }
+                }
+            }, () => new LightColorPickerButton { Color = Color.FromArgb(0x6C, 0xCB, 0x5F), Size = new Size(72, 32) }));
+
+
             /* Containers. */
             rows.Add(new PreviewRow("Containers", "Card", new Size(360, 170), () =>
             {
@@ -338,6 +439,42 @@ namespace LightWinUI3.Gallery
                 split.Panel2.Controls.Add(new LightLabel { Text = "Right", Location = new Point(12, 12) });
                 return split;
             }, rest));
+
+
+            rows.Add(new PreviewRow("Containers", "Tab view", new Size(450, 200), () => CreateTabView(3, new Size(420, 170)),
+                rest,
+                State("Third tab pointed at", control => { LightTabView tabView = (LightTabView)control; tabView.ForcedHotItem = tabView.TabItems[2]; }),
+                State("Close buttons on pointer over", control => { LightTabView tabView = (LightTabView)control; tabView.CloseButtonOverlayMode = TabViewCloseButtonOverlayMode.OnPointerOver; tabView.SelectedIndex = 1; }),
+                disabled));
+
+            rows.Add(new PreviewRow("Containers", "Tab view, more tabs than room", new Size(450, 200), () => CreateTabView(8, new Size(420, 170)),
+                rest,
+                State("Last tab selected", control => ((LightTabView)control).SelectedIndex = 7)));
+
+            rows.Add(new PreviewRow("Containers", "Flyout", new Size(320, 160), "Open", owner =>
+            {
+                Control content;
+                using (LightFlyout flyout = CreateFlyout(out content))
+                {
+                    owner.Controls.Add(content);
+                    try
+                    {
+                        return flyout.RenderPreview(owner);
+                    }
+                    finally
+                    {
+                        owner.Controls.Remove(content);
+                        content.Dispose();
+                    }
+                }
+            }, CreateFlyoutButton));
+
+            rows.Add(new PreviewRow("Containers", "Separator", new Size(270, 40), () => new LightSeparator { Size = new Size(240, 16) }, rest, disabled));
+            rows.Add(new PreviewRow("Containers", "Separator with header", new Size(270, 40), () => new LightSeparator { Header = "Advanced", Size = new Size(240, 20) },
+                State("Left", control => { }),
+                State("Center", control => ((LightSeparator)control).HeaderAlignment = HorizontalAlignment.Center),
+                State("Right", control => ((LightSeparator)control).HeaderAlignment = HorizontalAlignment.Right),
+                disabled));
 
 
             /* Text. */
@@ -398,6 +535,14 @@ namespace LightWinUI3.Gallery
                 grid.Rows.Add("Notes.txt", "Text", "2 KB");
                 return grid;
             }, rest));
+
+
+            rows.Add(new PreviewRow("Data", "Sparkline", new Size(230, 72), () => { LightSparkline sparkline = new LightSparkline { Size = new Size(200, 48), ValueFormat = "F0" }; sparkline.SetValues(sampleValues); return sparkline; },
+                State("Line", control => { }),
+                State("Area", control => ((LightSparkline)control).ChartStyle = SparklineStyle.Area),
+                State("Bars", control => ((LightSparkline)control).ChartStyle = SparklineStyle.Bars),
+                State("Overlay text", control => { ((LightSparkline)control).ChartStyle = SparklineStyle.Area; ((LightSparkline)control).OverlayText = "Frame time 16.4 ms"; control.Height = 56; }),
+                disabled));
 
 
             /* Menus. */
@@ -462,6 +607,45 @@ namespace LightWinUI3.Gallery
                 box.Colors.Border.Focused = Color.FromArgb(0x6C, 0xCB, 0x5F);
             }), interactiveStates));
 
+
+            /* Custom fonts: font files embedded in the Gallery, picked with ResourceFont. Font's size and style still count. */
+            rows.Add(new PreviewRow("Custom fonts", "Button, Comfortaa", small, () => new LightButton { Text = "Comfortaa", ResourceFont = "Comfortaa", Size = new Size(120, 32) }, interactiveStates));
+            rows.Add(new PreviewRow("Custom fonts", "Accent button, Comfortaa bold", small, () => new LightButton { Text = "Bold", Style = ButtonStyle.Accent, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), ResourceFont = "Comfortaa", Size = new Size(120, 32) }, rest, pointerOver, disabled));
+            rows.Add(new PreviewRow("Custom fonts", "Check box, Comfortaa", small, () => new LightCheckBox { Text = "Checked", Checked = true, ResourceFont = "Comfortaa", Size = new Size(150, 32) }, rest, pointerOver, disabled));
+            rows.Add(new PreviewRow("Custom fonts", "Toggle switch, Comfortaa", small, () => new LightToggleSwitch { IsOn = true, ResourceFont = "Comfortaa", Size = new Size(150, 32) }, rest, pointerOver, disabled));
+
+            rows.Add(new PreviewRow("Custom fonts", "Combo box, Comfortaa", new Size(250, 56), () =>
+            {
+                LightComboBox comboBox = new LightComboBox { ResourceFont = "Comfortaa", Size = new Size(220, 32) };
+                comboBox.Items.AddRange(new object[] { "Red", "Green", "Blue" });
+                comboBox.SelectedIndex = 1;
+                return comboBox;
+            }, rest, pointerOver, disabled));
+
+            rows.Add(new PreviewRow("Custom fonts", "Text box, JetBrains Mono", wide, () => new LightTextBox { Text = "var answer = 42;", ResourceFont = "JetBrains Mono", Size = new Size(240, 32) },
+                rest,
+                State("Focused", control => ((LightControl)control).ForceFocusVisual = true),
+                disabled));
+
+            rows.Add(new PreviewRow("Custom fonts", "Number box, JetBrains Mono", wide, () => new LightNumberBox { Maximum = 9999, Value = 1024, ResourceFont = "JetBrains Mono", Size = new Size(240, 32) }, rest, disabled));
+
+            rows.Add(new PreviewRow("Custom fonts", "Card and labels, Comfortaa", new Size(360, 170), () =>
+            {
+                LightCard card = new LightCard { Header = "Card header", ResourceFont = "Comfortaa", Size = new Size(320, 140) };
+                card.Controls.Add(new LightLabel { Text = "Body text in the type ramp.", ResourceFont = "Comfortaa", Location = new Point(16, 56), AutoSize = true });
+                card.Controls.Add(new LightLabel { Text = "Caption text", TextStyle = TextStyle.Caption, TextLevel = TextLevel.Secondary, ResourceFont = "Comfortaa", Location = new Point(16, 84), AutoSize = true });
+                return card;
+            }, rest, disabled));
+
+            rows.Add(new PreviewRow("Custom fonts", "Type ramp, Comfortaa", new Size(560, 300), () =>
+            {
+                FlowLayoutPanel stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Size = new Size(540, 280), BackColor = Color.Transparent };
+                foreach (TextStyle style in new TextStyle[] { TextStyle.Caption, TextStyle.Body, TextStyle.BodyStrong, TextStyle.BodyLarge, TextStyle.Subtitle, TextStyle.Title })
+                    stack.Controls.Add(new LightLabel { Text = style.ToString(), TextStyle = style, ResourceFont = "Comfortaa", AutoSize = true });
+
+                return stack;
+            }, rest));
+
             return rows;
         }
 
@@ -492,9 +676,54 @@ namespace LightWinUI3.Gallery
         }
 
 
+        /* The file name of a group's picture in docs: "Text input" becomes text-input. */
+        public static string GetSlug(string group)
+        {
+            return group.ToLowerInvariant().Replace(' ', '-');
+        }
+
+
+        /*
+            * One picture per group and theme for the README, at 100% scaling: docs/<group>-light.png, -dark.png and -black.png.
+            * The pictures have no group title, the README has one above each.
+        */
+        public static void ExportDocs(string folder)
+        {
+            ThemeMode previousMode = Theme.Mode;
+
+            try
+            {
+                List<string> groups = CreateRows().Select(row => row.group).Distinct().ToList();
+                foreach (ThemeMode mode in new ThemeMode[] { ThemeMode.Light, ThemeMode.Dark, ThemeMode.Black })
+                {
+                    Theme.Mode = mode;
+                    foreach (string group in groups)
+                    {
+                        using (Bitmap picture = Render(group))
+                        {
+                            picture.Save(Path.Combine(folder, GetSlug(group) + "-" + mode.ToString().ToLowerInvariant() + ".png"), ImageFormat.Png);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Theme.Mode = previousMode;
+            }
+        }
+
+
         public static Bitmap Render()
         {
-            List<PreviewRow> rows = CreateRows();
+            return Render(null);
+        }
+
+
+        /* Every group with its title, or one group without it. */
+        public static Bitmap Render(string onlyGroup)
+        {
+            List<PreviewRow> rows = CreateRows().Where(row => onlyGroup == null || row.group == onlyGroup).ToList();
+            bool hasGroupTitles = onlyGroup == null;
             Palette palette = Theme.Palette;
             bool wasAnimating = Animator.IsEnabled;
             Animator.IsEnabled = false;
@@ -520,7 +749,9 @@ namespace LightWinUI3.Gallery
                 {
                     if (row.group != lastGroup)
                     {
-                        height += dip(groupHeaderHeight);
+                        if (hasGroupTitles)
+                            height += dip(groupHeaderHeight);
+
                         lastGroup = row.group;
                     }
 
@@ -542,12 +773,13 @@ namespace LightWinUI3.Gallery
 
                     foreach (PreviewRow row in rows)
                     {
-                        if (row.group != lastGroup)
+                        if (row.group != lastGroup && hasGroupTitles)
                         {
                             Rendering.DrawText(graphics, row.group, groupFont, new Rectangle(dip(gap), y, width, dip(groupHeaderHeight)), palette.TextPrimary, background, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                             y += dip(groupHeaderHeight);
-                            lastGroup = row.group;
                         }
+
+                        lastGroup = row.group;
 
                         int cellWidth = dip(row.cellSize.Width);
                         int cellHeight = dip(row.cellSize.Height);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.1.0.0" name="CranchTheWolf.LightWinUI3" type="win32" processorArchitecture="*" />
-  <description>LightWinUI3 v1.1.0.0. Cranch the wolf, karasu 2026.</description>
+  <assemblyIdentity version="1.4.0.0" name="CranchTheWolf.LightWinUI3" type="win32" processorArchitecture="*" />
+  <description>LightWinUI3 v1.4.0.0. Cranch the wolf, karasu 2026.</description>
 
   <dependency>
     <dependentAssembly>

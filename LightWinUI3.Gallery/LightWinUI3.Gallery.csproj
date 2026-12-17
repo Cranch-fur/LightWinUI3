@@ -14,12 +14,12 @@
     <Authors>Cranch the wolf</Authors>
     <Company>Cranch the wolf</Company>
     <Copyright>Cranch the wolf 2026</Copyright>
-    <Version>1.1.0.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.4.0.0</Version>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.0.0</FileVersion>
     <AssemblyTitle>LightWinUI3 Gallery</AssemblyTitle>
     <Description>Shows every LightWinUI3 control and exports preview sheets.</Description>
-    <InformationalVersion>1.1.0.0</InformationalVersion>
+    <InformationalVersion>1.4.0.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
@@ -32,6 +32,11 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\*.ttf" />
+    <None Include="Fonts\FONT-LICENSES.txt" />
   </ItemGroup>
 
   <ItemGroup>

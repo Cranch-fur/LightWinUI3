@@ -861,7 +861,42 @@ namespace LightWinUI3
 
 
 
-    /* NumericUpDown in the WinUI NumberBox look, with compact up and down buttons inside the box. */
+    /* Where LightNumberBox shows its up and down buttons, the values of the WinUI NumberBoxSpinButtonPlacementMode it has. */
+    public enum NumberBoxSpinButtonPlacementMode
+    {
+        Hidden,
+        Inline,
+    }
+
+
+
+
+
+
+    /* The edit box inside LightNumberBox: while the number can be dragged, a press is held back until it's clear whether it starts a drag or a click. */
+    internal sealed class NumberTextBox : TextBox
+    {
+        public LightNumberBox Owner { get; set; }
+
+
+        protected override void WndProc(ref Message m)
+        {
+            if (this.Owner != null && this.Owner.HandleEditMessage(ref m))
+                return;
+
+            base.WndProc(ref m);
+        }
+    }
+
+
+
+
+
+
+    /*
+        * NumericUpDown in the WinUI NumberBox look, with compact up and down buttons inside the box.
+        * With IsDraggable, dragging across the box changes the number like the drag fields of ImGui, a click without moving starts typing.
+    */
     [DefaultEvent("ValueChanged")]
     [ToolboxBitmap(typeof(NumericUpDown))]
     public partial class LightNumberBox : LightInputHost
@@ -883,6 +918,15 @@ namespace LightWinUI3
         private SpinPart pressedPart = SpinPart.None;
         private readonly Timer repeatTimer = new Timer();
         private readonly NumberBoxColors colors = new NumberBoxColors();
+        private NumberBoxSpinButtonPlacementMode spinButtonPlacement = NumberBoxSpinButtonPlacementMode.Inline;
+        private bool isDraggable = false;
+        private decimal dragSpeed = 1m;
+        private bool isDragArmed = false;
+        private bool isDragging = false;
+        private Point dragOrigin = Point.Empty;
+        private int dragStartX = 0;
+        private decimal dragStartValue = 0m;
+        private decimal dragFactor = 1m;
 
 
         [Category("Appearance")]
@@ -919,8 +963,9 @@ namespace LightWinUI3
         }
 
 
-        public LightNumberBox() : base(new TextBox())
+        public LightNumberBox() : base(new NumberTextBox())
         {
+            ((NumberTextBox)this.InnerBox).Owner = this;
             this.colors.Changed += InputColors_Changed;
             this.repeatTimer.Tick += RepeatTimer_Tick;
             this.InnerBox.LostFocus += InnerBox_LostFocus;
@@ -947,7 +992,76 @@ namespace LightWinUI3
 
         protected override int ReservedRight
         {
-            get { return this.DipInt(52); }
+            get { return this.HasSpinButtons ? this.DipInt(52) : 0; }
+        }
+
+
+        private bool HasSpinButtons
+        {
+            get { return this.spinButtonPlacement == NumberBoxSpinButtonPlacementMode.Inline; }
+        }
+
+
+        [Category("Appearance")]
+        [Description("Inline shows the up and down buttons inside the box, Hidden leaves the whole box to the number.")]
+        [DefaultValue(NumberBoxSpinButtonPlacementMode.Inline)]
+        public NumberBoxSpinButtonPlacementMode SpinButtonPlacementMode
+        {
+            get { return this.spinButtonPlacement; }
+            set
+            {
+                if (this.spinButtonPlacement == value)
+                    return;
+
+                this.spinButtonPlacement = value;
+                this.hotPart = SpinPart.None;
+                this.PerformLayout();
+                this.Invalidate();
+            }
+        }
+
+
+        [Category("Behavior")]
+        [Description("Whether dragging the pointer left or right across the box changes the number, while it isn't being typed in. A click without moving starts typing.")]
+        [DefaultValue(false)]
+        public bool IsDraggable
+        {
+            get { return this.isDraggable; }
+            set
+            {
+                this.isDraggable = value;
+                this.CancelDrag();
+            }
+        }
+
+
+        [Category("Behavior")]
+        [Description("How much the number changes for every pixel the pointer is dragged. Shift drags ten times faster, Ctrl ten times slower.")]
+        [DefaultValue(typeof(decimal), "1")]
+        public decimal DragSpeed
+        {
+            get { return this.dragSpeed; }
+            set { this.dragSpeed = Math.Max(0m, value); }
+        }
+
+
+        /* Raised when a drag that changed the number ends, like IsItemDeactivatedAfterEdit in ImGui. */
+        [Category("Action")]
+        public event EventHandler DragCompleted;
+
+
+        protected virtual void OnDragCompleted(EventArgs e)
+        {
+            EventHandler handler = this.DragCompleted;
+            if (handler != null)
+                handler(this, e);
+        }
+
+
+        /* Whether a press would start a drag: the number can be dragged and isn't being typed in. */
+        private bool CanStartDrag
+        {
+            get { return this.isDraggable && this.IsEnabled && this.ReadOnly == false && this.InnerBox.Focused == false; }
         }
 
 
@@ -1065,6 +1179,130 @@ namespace LightWinUI3
 
 
 
+        private void ArmDrag()
+        {
+            this.isDragArmed = true;
+            this.isDragging = false;
+            this.dragOrigin = Cursor.Position;
+        }
+
+
+        /* The drag starts once the pointer moved as far as Windows asks before a drag, until then the press may still be a click. */
+        private void UpdateDrag()
+        {
+            if (this.isDragArmed == false)
+                return;
+
+            Point position = Cursor.Position;
+            decimal factor = (Control.ModifierKeys & Keys.Shift) != 0 ? 10m : (Control.ModifierKeys & Keys.Control) != 0 ? 0.1m : 1m;
+
+            if (this.isDragging == false)
+            {
+                if (Math.Abs(position.X - this.dragOrigin.X) < SystemInformation.DragSize.Width)
+                    return;
+
+                this.isDragging = true;
+                this.CommitText();
+                this.dragStartX = position.X;
+                this.dragStartValue = this.value;
+                this.dragFactor = factor;
+            }
+
+            /* A modifier pressed or released halfway starts counting again from here, so the number doesn't jump. */
+            if (factor != this.dragFactor)
+            {
+                this.dragStartX = position.X;
+                this.dragStartValue = this.value;
+                this.dragFactor = factor;
+            }
+
+            this.Value = this.dragStartValue + (position.X - this.dragStartX) * this.dragSpeed * factor;
+        }
+
+
+        /* A release without a drag was a click: it starts typing with the number selected. */
+        private void EndDrag()
+        {
+            if (this.isDragArmed == false)
+                return;
+
+            bool wasDragging = this.isDragging;
+            this.isDragArmed = false;
+            this.isDragging = false;
+
+            if (wasDragging)
+                this.OnDragCompleted(EventArgs.Empty);
+            else
+            {
+                this.InnerBox.Focus();
+                this.InnerBox.SelectAll();
+            }
+        }
+
+
+        private void CancelDrag()
+        {
+            this.isDragArmed = false;
+            this.isDragging = false;
+        }
+
+
+        private const int WM_SETCURSOR = 0x0020;
+        private const int WM_MOUSEMOVE = 0x0200;
+        private const int WM_LBUTTONDOWN = 0x0201;
+        private const int WM_LBUTTONUP = 0x0202;
+        private const int WM_LBUTTONDBLCLK = 0x0203;
+        private const int WM_CAPTURECHANGED = 0x0215;
+
+
+        /* Messages of the edit box: true when they belong to a drag and the edit box must not see them. */
+        internal bool HandleEditMessage(ref Message m)
+        {
+            switch (m.Msg)
+            {
+                case WM_LBUTTONDOWN:
+                case WM_LBUTTONDBLCLK:
+                    if (this.CanStartDrag == false)
+                        return false;
+
+                    this.ArmDrag();
+                    this.InnerBox.Capture = true;
+                    return true;
+
+                case WM_MOUSEMOVE:
+                    if (this.isDragArmed == false)
+                        return false;
+
+                    this.UpdateDrag();
+                    return true;
+
+                case WM_LBUTTONUP:
+                    if (this.isDragArmed == false)
+                        return false;
+
+                    this.InnerBox.Capture = false;
+                    this.EndDrag();
+                    return true;
+
+                case WM_CAPTURECHANGED:
+                    if (this.isDragArmed && m.LParam != this.InnerBox.Handle)
+                        this.EndDrag();
+
+                    return false;
+
+                case WM_SETCURSOR:
+                    if (this.CanStartDrag == false)
+                        return false;
+
+                    Cursor.Current = Cursors.SizeWE;
+                    m.Result = new IntPtr(1);
+                    return true;
+            }
+
+            return false;
+        }
+
+
         public void UpButton()
         {
             this.CommitText();
@@ -1156,6 +1394,9 @@ namespace LightWinUI3
 
         private SpinPart HitTest(Point point)
         {
+            if (this.HasSpinButtons == false)
+                return SpinPart.None;
+
             if (GetPartBounds(SpinPart.Up).Contains(point))
                 return SpinPart.Up;
 
@@ -1170,12 +1411,23 @@ namespace LightWinUI3
         {
             base.OnMouseMove(e);
 
+            if (this.isDragArmed)
+            {
+                this.UpdateDrag();
+                return;
+            }
+
             SpinPart part = this.HitTest(e.Location);
             if (part != this.hotPart)
             {
                 this.hotPart = part;
                 this.Invalidate();
             }
+
+            /* The frame around the edit box drags as well, the arrows show it. */
+            Cursor cursor = part == SpinPart.None && this.CanStartDrag ? Cursors.SizeWE : Cursors.Default;
+            if (this.Cursor != cursor)
+                this.Cursor = cursor;
         }
 
 
@@ -1190,6 +1442,12 @@ namespace LightWinUI3
         protected override void OnMouseDown(MouseEventArgs e)
         {
             SpinPart part = this.HitTest(e.Location);
+            if (part == SpinPart.None && e.Button == MouseButtons.Left && this.CanStartDrag)
+            {
+                this.ArmDrag();
+                return;
+            }
+
             if (part == SpinPart.None || e.Button != MouseButtons.Left || this.IsEnabled == false)
             {
                 base.OnMouseDown(e);
@@ -1210,6 +1468,7 @@ namespace LightWinUI3
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            this.EndDrag();
             this.repeatTimer.Stop();
             this.pressedPart = SpinPart.None;
             this.Invalidate();
@@ -1236,6 +1495,9 @@ namespace LightWinUI3
 
         protected override void PaintAdornments(Graphics graphics)
         {
+            if (this.HasSpinButtons == false)
+                return;
+
             this.PaintPart(graphics, SpinPart.Up, ChevronDirection.Up);
             this.PaintPart(graphics, SpinPart.Down, ChevronDirection.Down);
         }

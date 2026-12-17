@@ -332,6 +332,13 @@ namespace LightWinUI3
         }
 
 
+        /* Whether a point on the screen is over an open popup that takes the mouse, e.g. the list of a combo box inside a flyout. */
+        internal static bool IsOverOpenPopup(Point screenPoint)
+        {
+            return openPopups.Any(popup => popup.IsHitTestVisible && popup.ContentScreenBounds.Contains(screenPoint));
+        }
+
+
         public static void DismissAll()
         {
             foreach (LightPopupWindow popup in openPopups.Where(item => item.IsLightDismiss).ToArray())

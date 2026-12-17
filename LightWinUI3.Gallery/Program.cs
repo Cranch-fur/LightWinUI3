@@ -23,6 +23,7 @@ namespace LightWinUI3.Gallery
         /*
             * LightWinUI3.Gallery.exe                        - opens the gallery.
             * LightWinUI3.Gallery.exe --export <folder>      - writes PreviewSheet_Dark.png and PreviewSheet_Light.png to the folder and exits.
+            * LightWinUI3.Gallery.exe --export-docs <folder> - writes the README pictures, one per group and theme, to the folder and exits.
         */
         [STAThread]
         static int Main(string[] args)
@@ -37,6 +38,15 @@ namespace LightWinUI3.Gallery
                 string folder = args.Length >= 2 ? args[1] : Environment.CurrentDirectory;
                 Directory.CreateDirectory(folder);
                 PreviewSheet.ExportAll(folder);
+                return 0;
+            }
+
+
+            if (args.Length >= 1 && args[0] == "--export-docs")
+            {
+                string folder = args.Length >= 2 ? args[1] : Environment.CurrentDirectory;
+                Directory.CreateDirectory(folder);
+                PreviewSheet.ExportDocs(folder);
                 return 0;
             }
 

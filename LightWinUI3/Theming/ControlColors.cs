@@ -1299,4 +1299,348 @@ namespace LightWinUI3
         [NotifyParentProperty(true)]
         public SurfaceStateColors Text { get; private set; }
     }
+
+
+
+
+
+
+    /* The optional colors of LightSeparator. */
+    public sealed class SeparatorColors : ControlColors
+    {
+        public SeparatorColors()
+        {
+            this.Line = this.AddPart(new SurfaceStateColors());
+            this.Text = this.AddPart(new SurfaceStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The line.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Line { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The Header text, same as ForeColor.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Text { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightRangeSlider. */
+    public sealed class RangeSliderColors : ControlColors
+    {
+        public RangeSliderColors()
+        {
+            this.Track = this.AddPart(new SurfaceStateColors());
+            this.Value = this.AddPart(new SurfaceStateColors());
+            this.Thumb = this.AddPart(new ButtonStateColors());
+            this.ThumbCenter = this.AddPart(new ButtonStateColors());
+            this.Header = this.AddPart(new SurfaceStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The part of the track outside the range.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Track { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The part of the track between the two thumbs.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Value { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The discs that are dragged.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ButtonStateColors Thumb { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The dot in the middle of the discs.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ButtonStateColors ThumbCenter { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The Header text, same as ForeColor.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Header { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightVectorBox, shared by the number boxes inside it. */
+    public sealed class VectorBoxColors : ControlColors
+    {
+        public VectorBoxColors()
+        {
+            this.Fill = this.AddPart(new InputStateColors());
+            this.Border = this.AddPart(new InputStateColors());
+            this.Text = this.AddPart(new InputStateColors());
+            this.Label = this.AddPart(new SurfaceStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The background of the number boxes.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public InputStateColors Fill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The outline of the number boxes.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public InputStateColors Border { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The numbers.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public InputStateColors Text { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The component names in front of the boxes, same as ForeColor.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Label { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightSparkline. */
+    public sealed class SparklineColors : ControlColors
+    {
+        public SparklineColors()
+        {
+            this.Fill = this.AddPart(new SurfaceStateColors());
+            this.Border = this.AddPart(new SurfaceStateColors());
+            this.Line = this.AddPart(new SurfaceStateColors());
+            this.Area = this.AddPart(new SurfaceStateColors());
+            this.Marker = this.AddPart(new SurfaceStateColors());
+            this.Text = this.AddPart(new SurfaceStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The background of the frame.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Fill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The outline of the frame.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Border { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The line, and the bars of the bar style.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Line { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The area under the line of the area style, empty uses the line color faded.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Area { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The dot on the last value and on the value under the pointer.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Marker { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The overlay text, same as ForeColor.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Text { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightFlyout. */
+    public sealed class FlyoutColors : ControlColors
+    {
+        public FlyoutColors()
+        {
+            this.Fill = this.AddPart(new SurfaceStateColors());
+            this.Border = this.AddPart(new SurfaceStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The background.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Fill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The outline.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Border { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightColorPicker. */
+    public sealed class ColorPickerColors : ControlColors
+    {
+        public ColorPickerColors()
+        {
+            this.Border = this.AddPart(new SurfaceStateColors());
+            this.Text = this.AddPart(new SurfaceStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The outline of the spectrum, the sliders and the preview.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Border { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The names of the channels, same as ForeColor.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Text { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightColorPickerButton. */
+    public sealed class ColorPickerButtonColors : ControlColors
+    {
+        public ColorPickerButtonColors()
+        {
+            this.Fill = this.AddPart(new ButtonStateColors());
+            this.Border = this.AddPart(new ButtonStateColors());
+            this.Glyph = this.AddPart(new ButtonStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The background.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ButtonStateColors Fill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The outline.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ButtonStateColors Border { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The chevron.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ButtonStateColors Glyph { get; private set; }
+    }
+
+
+
+
+
+
+    /* The optional colors of LightTabView. */
+    public sealed class TabViewColors : ControlColors
+    {
+        public TabViewColors()
+        {
+            this.Fill = this.AddPart(new SurfaceStateColors());
+            this.StripFill = this.AddPart(new SurfaceStateColors());
+            this.TabFill = this.AddPart(new ItemStateColors());
+            this.TabText = this.AddPart(new ItemStateColors());
+            this.Border = this.AddPart(new SurfaceStateColors());
+            this.Glyph = this.AddPart(new ButtonStateColors());
+        }
+
+
+        [Category("Appearance")]
+        [Description("The background of the pages and of the selected tab.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Fill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The background behind the tabs, empty lets the parent show through.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors StripFill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The background of the tabs that aren't selected.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ItemStateColors TabFill { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The text of the tabs.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ItemStateColors TabText { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The outline of the selected tab and the pages.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public SurfaceStateColors Border { get; private set; }
+
+
+        [Category("Appearance")]
+        [Description("The close buttons, the add button and the scroll buttons.")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [NotifyParentProperty(true)]
+        public ButtonStateColors Glyph { get; private set; }
+    }
 }
